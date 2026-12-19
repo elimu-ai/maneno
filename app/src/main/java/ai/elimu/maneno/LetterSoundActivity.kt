@@ -5,6 +5,7 @@ import ai.elimu.common.utils.data.model.tts.QueueMode
 import ai.elimu.common.utils.viewmodel.TextToSpeechViewModel
 import ai.elimu.common.utils.viewmodel.TextToSpeechViewModelImpl
 import ai.elimu.content_provider.utils.ContentProviderUtil.getAllWordGsons
+import ai.elimu.model.v2.enums.content.LiteracySkill
 import ai.elimu.model.v2.gson.content.WordGson
 import android.os.Bundle
 import android.util.Log
@@ -175,10 +176,11 @@ class LetterSoundActivity : AppCompatActivity() {
         val utteranceId = word.id?.toString() ?: UUID.randomUUID().toString()
         ttsViewModel.speak(text = spokenText, queueMode = QueueMode.FLUSH, utteranceId = utteranceId)
 
-        LearningEventUtil.reportWordLearningEvent(
-            wordGson = word,
+        LearningEventUtil.reportLiteracyLearningEvent(
+            literacySkill = LiteracySkill.FAMILIAR_WORD_READING,
             additionalData = JSONObject().apply {
-                put("spokenText", spokenText)
+                put("word_id", word.id)
+                put("spoken_text", spokenText)
             },
             context = applicationContext,
             analyticsApplicationId = BuildConfig.ANALYTICS_APPLICATION_ID
