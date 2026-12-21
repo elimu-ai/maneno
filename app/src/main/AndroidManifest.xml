@@ -6,6 +6,7 @@
 
     <queries>
         <provider android:authorities="${contentProviderApplicationId}.provider.word_provider" />
+        <provider android:authorities="${analyticsApplicationId}.provider.literacy_assessment_event_provider" />
         <intent>
             <action android:name="android.intent.action.TTS_SERVICE" />
         </intent>
