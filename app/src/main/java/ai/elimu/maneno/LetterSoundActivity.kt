@@ -5,8 +5,8 @@ import ai.elimu.analytics.utils.LearningEventUtil
 import ai.elimu.common.utils.data.model.tts.QueueMode
 import ai.elimu.common.utils.viewmodel.TextToSpeechViewModel
 import ai.elimu.common.utils.viewmodel.TextToSpeechViewModelImpl
+import ai.elimu.content_provider.utils.ContentProviderUtil
 import ai.elimu.content_provider.utils.ContentProviderUtil.getAllWordGsons
-import ai.elimu.content_provider.utils.converter.CursorToLetterSoundGsonConverter
 import ai.elimu.model.v2.enums.analytics.ContentType
 import ai.elimu.model.v2.enums.content.LiteracySkill
 import ai.elimu.model.v2.gson.content.LetterSoundGson
@@ -17,7 +17,6 @@ import android.view.View
 import android.widget.ImageButton
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.net.toUri
 import androidx.lifecycle.ViewModelProvider
 import dagger.hilt.android.AndroidEntryPoint
 import org.json.JSONObject
@@ -96,25 +95,8 @@ class LetterSoundActivity : AppCompatActivity() {
      * i.e. the student has been assessed on each of them (mastered or still learning).
      */
     private fun hasOnlyStartedLetterSounds(word: WordGson): Boolean {
-        val letterSounds = getLetterSoundGsons(word)
+        val letterSounds = ContentProviderUtil.getLetterSoundGsons(word.id, applicationContext, BuildConfig.CONTENT_PROVIDER_APPLICATION_ID)
         return letterSounds.isNotEmpty() && letterSounds.all { hasStartedLearning(it) }
-    }
-
-    private fun getLetterSoundGsons(word: WordGson): List<LetterSoundGson> {
-        Log.i(TAG, "getLetterSoundGsons: $word")
-
-        val letterSounds = mutableListOf<LetterSoundGson>()
-        val letterSoundsUri = "content://${BuildConfig.CONTENT_PROVIDER_APPLICATION_ID}.provider.letter_sound_provider/letter_sounds/by-word-id/${word.id}".toUri()
-        contentResolver.query(letterSoundsUri, null, null, null, null)?.use { cursor ->
-            while (cursor.moveToNext()) {
-                letterSounds.add(
-                    CursorToLetterSoundGsonConverter.getLetterSoundGson(
-                        cursor, applicationContext, BuildConfig.CONTENT_PROVIDER_APPLICATION_ID
-                    )
-                )
-            }
-        }
-        return letterSounds
     }
 
     private fun hasStartedLearning(letterSound: LetterSoundGson): Boolean {
