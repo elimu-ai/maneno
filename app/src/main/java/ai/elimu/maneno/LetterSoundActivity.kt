@@ -1,11 +1,15 @@
 package ai.elimu.maneno
 
+import ai.elimu.analytics.utils.EventProviderUtil
 import ai.elimu.analytics.utils.LearningEventUtil
 import ai.elimu.common.utils.data.model.tts.QueueMode
 import ai.elimu.common.utils.viewmodel.TextToSpeechViewModel
 import ai.elimu.common.utils.viewmodel.TextToSpeechViewModelImpl
 import ai.elimu.content_provider.utils.ContentProviderUtil.getAllWordGsons
+import ai.elimu.content_provider.utils.converter.CursorToLetterSoundGsonConverter
+import ai.elimu.model.v2.enums.analytics.ContentType
 import ai.elimu.model.v2.enums.content.LiteracySkill
+import ai.elimu.model.v2.gson.content.LetterSoundGson
 import ai.elimu.model.v2.gson.content.WordGson
 import android.os.Bundle
 import android.util.Log
@@ -13,6 +17,7 @@ import android.view.View
 import android.widget.ImageButton
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.net.toUri
 import androidx.lifecycle.ViewModelProvider
 import dagger.hilt.android.AndroidEntryPoint
 import org.json.JSONObject
@@ -25,6 +30,11 @@ class LetterSoundActivity : AppCompatActivity() {
     private var wordsWith3LetterSounds: MutableList<WordGson>? = null
 
     private var wordsSeen: MutableList<WordGson?>? = null
+
+    /**
+     * Cache of whether the student has started learning a letter-sound (key: letter-sound ID).
+     */
+    private val startedLetterSoundIds = mutableMapOf<Long, Boolean>()
 
     private var letterSound1TextView: TextView? = null
     private var letterSound2TextView: TextView? = null
@@ -63,7 +73,7 @@ class LetterSoundActivity : AppCompatActivity() {
         for (word in allWords) {
             Log.i(TAG, "word: " + word + ", word.wordType: " + word.wordType)
 
-            if (word.text.length == 3) {
+            if (word.text.length == 3 && hasOnlyStartedLetterSounds(word)) {
                 wordsWith3LetterSounds!!.add(word)
             }
 
@@ -79,6 +89,45 @@ class LetterSoundActivity : AppCompatActivity() {
         super.onStart()
 
         loadNextWord()
+    }
+
+    /**
+     * Whether all of the word's letter-sound correspondences have been introduced to the student,
+     * i.e. the student has been assessed on each of them (mastered or still learning).
+     */
+    private fun hasOnlyStartedLetterSounds(word: WordGson): Boolean {
+        val letterSounds = getLetterSoundGsons(word)
+        return letterSounds.isNotEmpty() && letterSounds.all { hasStartedLearning(it) }
+    }
+
+    private fun getLetterSoundGsons(word: WordGson): List<LetterSoundGson> {
+        Log.i(TAG, "getLetterSoundGsons: $word")
+
+        val letterSounds = mutableListOf<LetterSoundGson>()
+        val letterSoundsUri = "content://${BuildConfig.CONTENT_PROVIDER_APPLICATION_ID}.provider.letter_sound_provider/letter_sounds/by-word-id/${word.id}".toUri()
+        contentResolver.query(letterSoundsUri, null, null, null, null)?.use { cursor ->
+            while (cursor.moveToNext()) {
+                letterSounds.add(
+                    CursorToLetterSoundGsonConverter.getLetterSoundGson(
+                        cursor, applicationContext, BuildConfig.CONTENT_PROVIDER_APPLICATION_ID
+                    )
+                )
+            }
+        }
+        return letterSounds
+    }
+
+    private fun hasStartedLearning(letterSound: LetterSoundGson): Boolean {
+        val letterSoundId = letterSound.id ?: return false
+        return startedLetterSoundIds.getOrPut(letterSoundId) {
+            EventProviderUtil.getLiteracyAssessmentEventGsons(
+                literacySkill = LiteracySkill.LETTER_IDENTIFICATION,
+                contentIds = listOf(letterSoundId),
+                contentType = ContentType.LETTER_SOUND,
+                context = applicationContext,
+                analyticsApplicationId = BuildConfig.ANALYTICS_APPLICATION_ID
+            ).isNotEmpty()
+        }
     }
 
     private fun loadNextWord() {
